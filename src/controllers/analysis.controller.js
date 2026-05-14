@@ -282,9 +282,9 @@ function getDemoAnalysis(id) {
   return {
     id,
     status: "COMPLETED",
-    clientId: "CLI001",
-    clientName: "Metalúrgica São Paulo",
-    consultantName: "Ricardo Alves",
+    clientId: null,
+    clientName: null,
+    consultantName: null,
     executiveSummary:
       "Análise de demonstração. Configure a conexão com o Oracle para dados reais.",
     nextBestAction: "Esta é uma análise de demonstração do InsightFlow.",

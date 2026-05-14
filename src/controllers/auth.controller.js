@@ -3,38 +3,38 @@ const jwt = require("jsonwebtoken");
 const { sendSuccess, sendError } = require("../utils/responseHelper");
 const logger = require("../utils/logger");
 
-// In-memory user store for development (replace with Oracle in production)
+const demoPasswordHash = bcrypt.hashSync(
+  process.env.DEMO_USERS_PASSWORD || "totvs123",
+  10,
+);
+
 const DEMO_USERS = [
   {
-    id: "user-1",
-    email: "consultor@totvs.com.br",
-    name: "Ricardo Alves",
+    id: process.env.DEMO_CONSULTANT_ID || "user-1",
+    email: (
+      process.env.DEMO_CONSULTANT_EMAIL || "consultor@totvs.com.br"
+    ).toLowerCase(),
+    name: process.env.DEMO_CONSULTANT_NAME || "Ricardo Alves",
     role: "consultant",
-    passwordHash: "",
+    passwordHash: demoPasswordHash,
   },
   {
-    id: "user-2",
-    email: "diretor@totvs.com.br",
-    name: "Maria Souza",
+    id: process.env.DEMO_DIRECTOR_ID || "user-2",
+    email: (
+      process.env.DEMO_DIRECTOR_EMAIL || "diretor@totvs.com.br"
+    ).toLowerCase(),
+    name: process.env.DEMO_DIRECTOR_NAME || "Maria Souza",
     role: "director",
-    passwordHash: "",
+    passwordHash: demoPasswordHash,
   },
   {
-    id: "user-3",
-    email: "admin@totvs.com.br",
-    name: "Admin TOTVS",
+    id: process.env.DEMO_ADMIN_ID || "user-3",
+    email: (process.env.DEMO_ADMIN_EMAIL || "admin@totvs.com.br").toLowerCase(),
+    name: process.env.DEMO_ADMIN_NAME || "Admin TOTVS",
     role: "admin",
-    passwordHash: "",
+    passwordHash: demoPasswordHash,
   },
 ];
-
-// Initialize demo password hashes
-(async () => {
-  const hash = await bcrypt.hash("totvs123", 10);
-  DEMO_USERS.forEach((u) => {
-    u.passwordHash = hash;
-  });
-})();
 
 async function login(req, res, next) {
   try {
@@ -42,13 +42,13 @@ async function login(req, res, next) {
     if (!email || !password)
       return sendError(res, 400, "E-mail e senha são obrigatórios");
 
-    // Try Oracle first, fall back to demo users
+    // Try database first, fall back to demo users
     let user = null;
     try {
       const { query } = require("../config/database");
       const result = await query(
-        `SELECT id, email, name, role, password_hash FROM users WHERE email = :email AND active = 1`,
-        { email: email.toLowerCase() },
+        `SELECT id, email, name, role, password_hash FROM users WHERE email = :email AND active = :active`,
+        { email: email.toLowerCase(), active: true },
       );
       if (result.rows?.length) {
         const dbUser = result.rows[0];
@@ -62,7 +62,7 @@ async function login(req, res, next) {
         };
       }
     } catch {
-      // Oracle not available — use demo users
+      // Database not available — use demo users
       const demoUser = DEMO_USERS.find((u) => u.email === email.toLowerCase());
       if (demoUser) {
         const valid = await bcrypt.compare(password, demoUser.passwordHash);

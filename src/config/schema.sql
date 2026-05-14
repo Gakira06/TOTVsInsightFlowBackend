@@ -69,3 +69,11 @@ CREATE TABLE IF NOT EXISTS analysis_pain_points (
 CREATE INDEX IF NOT EXISTS idx_analyses_created_at ON analyses(created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_alerts_status ON alerts(status);
 CREATE INDEX IF NOT EXISTS idx_alerts_created_at ON alerts(created_at DESC);
+
+-- Seed users (password: totvs123)
+INSERT INTO users (id, email, name, role, password_hash, active)
+VALUES
+  ('user-1', 'consultor@totvs.com.br', 'Ricardo Alves', 'consultant', '$2b$10$hCEfrqw3thEKmBf.uHKq0OcJnMFleUB3n1508zwWzbr35GbJ9RjL2', TRUE),
+  ('user-2', 'diretor@totvs.com.br', 'Maria Souza', 'director', '$2b$10$hCEfrqw3thEKmBf.uHKq0OcJnMFleUB3n1508zwWzbr35GbJ9RjL2', TRUE),
+  ('user-3', 'admin@totvs.com.br', 'Admin TOTVS', 'admin', '$2b$10$hCEfrqw3thEKmBf.uHKq0OcJnMFleUB3n1508zwWzbr35GbJ9RjL2', TRUE)
+ON CONFLICT (email) DO NOTHING;

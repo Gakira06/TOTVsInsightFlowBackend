@@ -1,45 +1,7 @@
 const { sendSuccess, sendError } = require("../utils/responseHelper");
 const logger = require("../utils/logger");
 
-// Demo alerts for development
-const DEMO_ALERTS = [
-  {
-    id: "alert-1",
-    analysisId: "demo",
-    clientId: "CLI001",
-    type: "CHURN_RISK",
-    severity: 5,
-    excerpt:
-      "Se o problema não for resolvido nos próximos 30 dias, precisamos reconsiderar.",
-    detail: null,
-    status: "OPEN",
-    createdAt: new Date().toISOString(),
-  },
-  {
-    id: "alert-2",
-    analysisId: "demo",
-    clientId: "CLI002",
-    type: "COMPETITOR_MENTIONED",
-    severity: 4,
-    excerpt: "O SAP foi mencionado como uma alternativa.",
-    detail: "SAP",
-    status: "OPEN",
-    createdAt: new Date(Date.now() - 3600000).toISOString(),
-  },
-  {
-    id: "alert-3",
-    analysisId: "demo",
-    clientId: "CLI003",
-    type: "UPSELL_OPPORTUNITY",
-    severity: 3,
-    excerpt: "Mostramos interesse em expandir o uso do Carol.",
-    detail: "Carol Analytics",
-    status: "OPEN",
-    createdAt: new Date(Date.now() - 7200000).toISOString(),
-  },
-];
-
-const alertsStore = new Map(DEMO_ALERTS.map((a) => [a.id, { ...a }]));
+const alertsStore = new Map();
 
 async function getAll(req, res, next) {
   try {

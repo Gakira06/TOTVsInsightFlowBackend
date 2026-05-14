@@ -19,17 +19,38 @@ const allowedOrigins = (process.env.CORS_ORIGIN || "http://localhost:5173")
   .map((item) => item.trim())
   .filter(Boolean);
 
+function normalizeOrigin(input) {
+  try {
+    const parsed = new URL(input);
+    return `${parsed.protocol}//${parsed.host}`;
+  } catch {
+    return input.replace(/\/$/, "");
+  }
+}
+
+function toHostPattern(pattern) {
+  let normalized = pattern.trim().replace(/\/$/, "");
+  normalized = normalized.replace(/^https?:\/\//, "");
+  return normalized;
+}
+
 function isAllowedOrigin(origin) {
   if (!origin) return true;
+  const normalizedOrigin = normalizeOrigin(origin);
+
   if (allowedOrigins.includes("*")) return true;
-  if (allowedOrigins.includes(origin)) return true;
+  if (allowedOrigins.map(normalizeOrigin).includes(normalizedOrigin))
+    return true;
+
+  const originHost = new URL(normalizedOrigin).hostname;
 
   return allowedOrigins.some((pattern) => {
-    if (!pattern.startsWith("*.")) return false;
+    const hostPattern = toHostPattern(pattern);
+    if (!hostPattern.startsWith("*.")) return false;
     try {
-      const hostname = new URL(origin).hostname;
       return (
-        hostname === pattern.slice(2) || hostname.endsWith(pattern.slice(1))
+        originHost === hostPattern.slice(2) ||
+        originHost.endsWith(hostPattern.slice(1))
       );
     } catch {
       return false;
@@ -43,10 +64,12 @@ app.use(
   cors({
     origin: (origin, callback) => {
       if (isAllowedOrigin(origin)) return callback(null, true);
+      logger.warn(`[CORS] Blocked origin: ${origin || "unknown"}`);
       return callback(new Error("CORS blocked for origin"));
     },
     methods: ["GET", "POST", "PATCH", "DELETE", "OPTIONS"],
     allowedHeaders: ["Content-Type", "Authorization"],
+    optionsSuccessStatus: 204,
     credentials: true,
   }),
 );

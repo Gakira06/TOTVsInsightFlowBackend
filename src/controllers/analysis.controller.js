@@ -3,6 +3,8 @@ const { sendSuccess, sendError } = require("../utils/responseHelper");
 const sanitizerService = require("../services/sanitizer.service");
 const n8nService = require("../services/n8n.service");
 const websocketService = require("../services/websocket.service");
+const clientService = require("../services/client.service");
+const auditLogService = require("../services/auditLog.service");
 const { enqueueAnalysis } = require("../queues/analysisQueue");
 const logger = require("../utils/logger");
 
@@ -19,11 +21,11 @@ async function submit(req, res, next) {
         400,
         "transcriptionText deve ter pelo menos 100 caracteres",
       );
-    if (transcriptionText.length > 50000)
+    if (transcriptionText.length > 200000)
       return sendError(
         res,
         400,
-        "transcriptionText excede o limite de 50.000 caracteres",
+        "transcriptionText excede o limite de 200.000 caracteres",
       );
 
     const analysisId = uuidv4();
@@ -74,6 +76,19 @@ async function submit(req, res, next) {
             );
           }
 
+          await auditLogService.recordSanitizationAudit({
+            analysisId,
+            userId: consultantId,
+            rawText: transcriptionText,
+            sanitizedText,
+            removedTypes,
+          });
+
+          // Lookup relacional obrigatório do histórico do cliente antes de
+          // enviar a carga ao n8n (evita sugestões redundantes de produtos
+          // já contratados pela conta).
+          const clientHistory = await clientService.getClientHistory(clientId);
+
           websocketService.notify(consultantId, {
             analysisId,
             step: "ORCHESTRATING",
@@ -85,38 +100,38 @@ async function submit(req, res, next) {
               analysisId,
               clientId,
               sanitizedText,
-              clientHistory: {},
+              clientHistory,
             });
           } catch (n8nErr) {
-            logger.warn(`[n8n] Trigger failed: ${n8nErr.message}`);
-            // Simulate completion for demo
-            setTimeout(() => {
-              const stored = analysesStore.get(analysisId);
-              if (stored) {
-                stored.status = "ANALYZING";
-                stored.sanitizedText = sanitizedText;
-              }
-              websocketService.notify(consultantId, {
-                analysisId,
-                step: "ANALYZING",
-                status: "in_progress",
-              });
-              setTimeout(() => {
-                if (stored) stored.status = "COMPLETED";
-                websocketService.notify(consultantId, {
-                  analysisId,
-                  step: "COMPLETED",
-                  status: "done",
-                });
-              }, 3000);
-            }, 2000);
+            logger.error(`[n8n] Trigger failed: ${n8nErr.message}`);
+            // Nunca finge sucesso: se o n8n não pôde ser acionado, a análise
+            // fica com erro real em vez de "concluída" sem nenhum resultado.
+            const errorMessage =
+              "Não foi possível acionar o orquestrador de IA (n8n). Verifique a configuração de N8N_WEBHOOK_URL.";
+            const stored = analysesStore.get(analysisId);
+            if (stored) {
+              stored.status = "ERROR";
+              stored.errorMessage = errorMessage;
+            }
+            websocketService.notify(consultantId, {
+              analysisId,
+              step: "ERROR",
+              status: "failed",
+              errorMessage,
+            });
           }
         } catch (err) {
           logger.error(`[Analysis] Processing error: ${err.message}`);
+          const stored = analysesStore.get(analysisId);
+          if (stored) {
+            stored.status = "ERROR";
+            stored.errorMessage = err.message;
+          }
           websocketService.notify(consultantId, {
             analysisId,
             step: "ERROR",
             status: "failed",
+            errorMessage: err.message,
           });
         }
       });
@@ -173,8 +188,7 @@ async function getById(req, res, next) {
     // Fallback to in-memory
     const analysis = analysesStore.get(id);
     if (!analysis) {
-      // Return demo data for unknown IDs
-      return sendSuccess(res, getDemoAnalysis(id));
+      return sendError(res, 404, "Análise não encontrada");
     }
     return sendSuccess(res, analysis);
   } catch (err) {
@@ -278,23 +292,4 @@ function formatAnalysis(r, alerts = [], products = [], painPoints = []) {
   };
 }
 
-function getDemoAnalysis(id) {
-  return {
-    id,
-    status: "COMPLETED",
-    clientId: null,
-    clientName: null,
-    consultantName: null,
-    executiveSummary:
-      "Análise de demonstração. Configure a conexão com o Oracle para dados reais.",
-    nextBestAction: "Esta é uma análise de demonstração do InsightFlow.",
-    talkRatioConsultant: 55.0,
-    talkRatioClient: 45.0,
-    alerts: [],
-    products: [{ name: "Protheus", mentionType: "ALREADY_USES" }],
-    painPoints: [],
-    createdAt: new Date().toISOString(),
-  };
-}
-
-module.exports = { submit, getById, getAll };
+module.exports = { submit, getById, getAll, analysesStore };

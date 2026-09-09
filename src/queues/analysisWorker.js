@@ -4,6 +4,8 @@ const logger = require("../utils/logger");
 const sanitizerService = require("../services/sanitizer.service");
 const n8nService = require("../services/n8n.service");
 const websocketService = require("../services/websocket.service");
+const clientService = require("../services/client.service");
+const auditLogService = require("../services/auditLog.service");
 const { updateAnalysisStatus } = require("../services/analysis.service");
 
 function createAnalysisWorker() {
@@ -23,7 +25,21 @@ function createAnalysisWorker() {
         step: "SANITIZING",
         status: "in_progress",
       });
-      const { sanitizedText } = sanitizerService.sanitize(transcriptionText);
+      const { sanitizedText, removedTypes } =
+        sanitizerService.sanitize(transcriptionText);
+
+      await auditLogService.recordSanitizationAudit({
+        analysisId,
+        userId: consultantId,
+        rawText: transcriptionText,
+        sanitizedText,
+        removedTypes,
+      });
+
+      // Lookup relacional obrigatório do histórico do cliente (produtos já
+      // contratados, segmento e volume de análises) antes de enviar a carga
+      // para o n8n — evita sugestões redundantes de produtos já possuídos.
+      const clientHistory = await clientService.getClientHistory(clientId);
 
       websocketService.notify(consultantId, {
         analysisId,
@@ -34,7 +50,7 @@ function createAnalysisWorker() {
         analysisId,
         clientId,
         sanitizedText,
-        clientHistory: {},
+        clientHistory,
       });
 
       await updateAnalysisStatus(analysisId, "ANALYZING");

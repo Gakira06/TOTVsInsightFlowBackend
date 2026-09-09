@@ -1,6 +1,9 @@
+const { v4: uuidv4 } = require("uuid");
 const { sendSuccess, sendError } = require("../utils/responseHelper");
 const websocketService = require("../services/websocket.service");
 const logger = require("../utils/logger");
+const { analysesStore } = require("./analysis.controller");
+const { alertsStore } = require("./alert.controller");
 
 async function n8nCallback(req, res, next) {
   try {
@@ -109,12 +112,58 @@ async function n8nCallback(req, res, next) {
         });
       }
     } catch {
-      // Oracle not available — just notify via WS
-      websocketService.broadcast({
-        analysisId,
-        step: "COMPLETED",
-        status: "done",
-      });
+      // Banco não disponível — persiste o resultado em memória para que o
+      // dashboard/detalhe da análise continue funcionando na demo local.
+      const stored = analysesStore.get(analysisId);
+      if (stored) {
+        Object.assign(stored, {
+          status: "COMPLETED",
+          executiveSummary,
+          nextBestAction,
+          talkRatioConsultant,
+          talkRatioClient,
+          alerts: alerts.map((alert) => ({
+            id: uuidv4(),
+            type: alert.type,
+            severity: alert.severity,
+            excerpt: alert.excerpt,
+            detail: alert.detail,
+            status: "OPEN",
+          })),
+          products,
+          painPoints,
+        });
+
+        alerts.forEach((alert) => {
+          const id = uuidv4();
+          alertsStore.set(id, {
+            id,
+            analysisId,
+            clientId: stored.clientId,
+            clientName: stored.clientName,
+            type: alert.type,
+            severity: alert.severity,
+            excerpt: alert.excerpt,
+            detail: alert.detail,
+            status: "OPEN",
+            createdAt: new Date().toISOString(),
+          });
+        });
+      }
+
+      if (stored?.consultantId) {
+        websocketService.notify(stored.consultantId, {
+          analysisId,
+          step: "COMPLETED",
+          status: "done",
+        });
+      } else {
+        websocketService.broadcast({
+          analysisId,
+          step: "COMPLETED",
+          status: "done",
+        });
+      }
     }
 
     return sendSuccess(res, { received: true });

@@ -8,6 +8,13 @@ const logger = require("./utils/logger");
 
 const PORT = process.env.PORT || 3001;
 
+process.on("unhandledRejection", (reason) => {
+  logger.error(`[Process] Unhandled rejection: ${reason?.message || reason}`);
+});
+process.on("uncaughtException", (err) => {
+  logger.error(`[Process] Uncaught exception: ${err.message}`);
+});
+
 async function start() {
   // Try to init PostgreSQL pool (optional)
   try {

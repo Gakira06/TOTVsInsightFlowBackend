@@ -28,17 +28,17 @@ async function getKpis(req, res, next) {
       // Oracle not available
     }
 
-    // Demo KPIs
+    // Banco indisponível — retorna estado zerado real (nunca dado fictício)
     return sendSuccess(res, {
-      totalAnalyses: 142,
-      upsellOpportunities: 38,
-      churnAlerts: 7,
-      avgTalkRatioConsultant: 58.4,
+      totalAnalyses: 0,
+      upsellOpportunities: 0,
+      churnAlerts: 0,
+      avgTalkRatioConsultant: 0,
       periodComparison: {
-        totalAnalysesVariation: 12,
-        upsellVariation: 8,
-        churnVariation: -3,
-        talkVariation: -2,
+        totalAnalysesVariation: 0,
+        upsellVariation: 0,
+        churnVariation: 0,
+        talkVariation: 0,
       },
     });
   } catch (err) {
@@ -76,36 +76,8 @@ async function getConsultantsRanking(req, res, next) {
       // Oracle not available
     }
 
-    return sendSuccess(res, [
-      {
-        consultantId: "1",
-        consultantName: "Ricardo Alves",
-        totalAnalyses: 42,
-        avgTalkRatio: 55.2,
-        efficiencyScore: 94,
-      },
-      {
-        consultantId: "2",
-        consultantName: "Ana Costa",
-        totalAnalyses: 38,
-        avgTalkRatio: 58.7,
-        efficiencyScore: 89,
-      },
-      {
-        consultantId: "3",
-        consultantName: "Carlos Mendes",
-        totalAnalyses: 31,
-        avgTalkRatio: 62.1,
-        efficiencyScore: 82,
-      },
-      {
-        consultantId: "4",
-        consultantName: "Fernanda Lima",
-        totalAnalyses: 29,
-        avgTalkRatio: 53.4,
-        efficiencyScore: 91,
-      },
-    ]);
+    // Banco indisponível — nenhum consultor real para exibir
+    return sendSuccess(res, []);
   } catch (err) {
     next(err);
   }

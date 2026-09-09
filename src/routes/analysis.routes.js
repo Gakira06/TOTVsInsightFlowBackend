@@ -11,7 +11,7 @@ const { validate } = require("../middleware/validate");
 
 const submitSchema = Joi.object({
   clientId: Joi.string().trim().min(1).required(),
-  transcriptionText: Joi.string().min(100).max(50000).required(),
+  transcriptionText: Joi.string().min(100).max(200000).required(),
 });
 
 const listQuerySchema = Joi.object({

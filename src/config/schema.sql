@@ -66,9 +66,20 @@ CREATE TABLE IF NOT EXISTS analysis_pain_points (
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
+CREATE TABLE IF NOT EXISTS sanitization_audit_log (
+  id TEXT PRIMARY KEY,
+  analysis_id TEXT REFERENCES analyses(id),
+  user_id TEXT REFERENCES users(id),
+  pre_hash TEXT NOT NULL,
+  post_hash TEXT NOT NULL,
+  removed_types JSONB NOT NULL DEFAULT '[]'::jsonb,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
 CREATE INDEX IF NOT EXISTS idx_analyses_created_at ON analyses(created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_alerts_status ON alerts(status);
 CREATE INDEX IF NOT EXISTS idx_alerts_created_at ON alerts(created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_sanitization_audit_analysis ON sanitization_audit_log(analysis_id);
 
 -- Seed users (password: totvs123)
 INSERT INTO users (id, email, name, role, password_hash, active)
